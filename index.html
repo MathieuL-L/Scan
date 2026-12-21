@@ -93,7 +93,7 @@ input[type=date]{min-height:44px;-webkit-appearance:none;appearance:none}
 </style>
 <main>
   <div class="who">
-    <select id="sCo" aria-label="Société"><option value="">Société…</option><option>STMS Bordeaux</option><option>STMS Paris</option><option>STMS Toulouse</option><option>STMS Lyon</option><option>STMS Genève</option><option>InOvi</option></select>
+    <select id="sCo" aria-label="Société"><option value="">Société…</option><option>STMS Bordeaux</option><option>STMS Paris</option><option>STMS Toulouse</option><option>STMS Lyon</option><option>STMS Solutions</option><option>STMS Genève</option><option>InOvi Toulouse</option><option>InOvi Paris</option></select>
     <div class="seg" role="group" aria-label="Service" id="svc">
       <button type="button" data-svc="compta" aria-pressed="true">Compta</button>
       <button type="button" data-svc="rh" aria-pressed="false">RH</button>
@@ -115,7 +115,7 @@ input[type=date]{min-height:44px;-webkit-appearance:none;appearance:none}
   <p class="ok" id="done" hidden>Brouillon téléchargé : ouvre-le et envoie.</p>
   <div class="row" id="more" hidden>
     <button type="button" class="link" id="bPdf">Télécharger le PDF</button>
-    <button type="button" class="link" id="bNew">Nouveau scan</button>
+    <button type="button" class="link" id="bNew">Nouvelle note</button>
   </div>
 </main>
 
@@ -149,8 +149,23 @@ dialog::backdrop{background:rgba(12,60,98,.45)}
 .dlg{padding:22px;display:grid;gap:16px}
 .dlg h2{font-size:20px}
 .lab{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.okd{text-align:center;justify-items:center;gap:10px;padding:28px 22px 22px}
+.okic{width:56px;height:56px}
+:root[data-theme=dark] .okic circle{fill:#b1daf2}:root[data-theme=dark] .okic path{stroke:#0c3c62}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .okic circle{fill:#b1daf2}:root:not([data-theme=light]) .okic path{stroke:#0c3c62}}
+.okaddr{margin:-6px 0 0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.oksub{margin:0;font-size:15px;color:var(--text);overflow-wrap:anywhere}
+.okbtns{display:flex;gap:10px;width:100%;margin-top:8px}.okbtns button{flex:1;padding:0 10px}
 .addr{font-size:14px;color:var(--title);overflow-wrap:anywhere;margin:0}
 </style>
+<dialog id="okDlg" aria-labelledby="hOk"><div class="dlg okd">
+  <svg class="okic" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#0c3c62"/><path d="M14 24.5l7 7 13-14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h2 id="hOk">Mail envoyé</h2>
+  <p class="oksub" id="okWhat"></p>
+  <p class="oksub" id="okTo"></p>
+  <p class="okaddr" id="okAddr"></p>
+  <div class="okbtns"><button type="button" id="okBack">Revenir à la note</button><button type="button" class="pri" id="okNew">Nouvelle note</button></div>
+</div></dialog>
 <dialog id="dlg" aria-labelledby="hSet"><form class="dlg" method="dialog" id="setForm">
   <h2 id="hSet">Paramètres</h2>
   <p class="addr" style="color:var(--muted)">L'adresse suit la société et le service choisis.</p>
@@ -182,9 +197,21 @@ let toastT;const toast=t=>{const e=$('#toast');(($('#dlg').open&&$('#dlg'))||doc
 // ---------- adresses ----------
 // Frais (notes de frais) → Shine pour STMS Bordeaux ; autres pièces comptables → compta@stms.fr
 const FRAIS=['Fournitures','Repas agence','Repas client','Autre frais'];
+// Adresses Shine de réception des justificatifs, par société (STMS Paris et Toulouse → entité STMS)
+const SHINE={
+  'STMS Bordeaux':'"Shine STMS BORDEAUX" <compta-stmsbdx+AJP3rEcVi2n7aHbC@receipts.shine.co>',
+  'STMS Paris':'"Shine STMS" <compta-stmstls+TdQjxD8l6fd9yfIu@receipts.shine.co>',
+  'STMS Toulouse':'"Shine STMS" <compta-stmstls+TdQjxD8l6fd9yfIu@receipts.shine.co>',
+  'STMS Lyon':'"Shine STMS LYON" <compta-stms+2VbEmIzO1VzOSaME@receipts.shine.co>',
+  'STMS Solutions':'"Shine STMS SOLUTIONS" <compta-stmssol+8B0rs3R6Ud5ZqZxx@receipts.shine.co>',
+  'InOvi Toulouse':'"Shine INOVI" <compta-inovitls+jgJZHT9npJ4zaTrK@receipts.shine.co>',
+  'InOvi Paris':'"Shine INOVI PARIS" <compta-inovip+tKMf8YtvHCH9vo0Z@receipts.shine.co>'
+};
+const COS=['STMS Bordeaux','STMS Paris','STMS Toulouse','STMS Lyon','STMS Solutions','STMS Genève','InOvi Toulouse','InOvi Paris'];
+const fixCo=c=>COS.includes(c)?c:'';
 function autoTo(co,svc,cat){
   if(svc==='rh')return '"Service RH" <rh@stms.fr>';
-  if(co==='STMS Bordeaux'&&FRAIS.includes(cat))return '"Shine STMS BORDEAUX" <compta-stmsbdx+ajp3recvi2n7ahbc@receipts.shine.co>';
+  if(FRAIS.includes(cat)&&SHINE[co])return SHINE[co];
   return '"Comptabilité" <compta@stms.fr>';
 }
 const CATS={
@@ -214,13 +241,14 @@ const validAddr=a=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(a||'');
 // ---------- état : seuls les réglages sont gardés ----------
 const PREF='scango-prefs-v1';
 const st={co:'',svc:'compta',to:'',cat:'',data:{},parts:[],pdf:null,building:false};
-try{const p=JSON.parse(localStorage.getItem(PREF)||'null');if(p){st.co=p.co||'';st.svc=p.svc==='rh'?'rh':'compta';st.to=p.to||''}}catch(e){}
+try{const p=JSON.parse(localStorage.getItem(PREF)||'null');if(p){st.co=fixCo(p.co);st.svc=p.svc==='rh'?'rh':'compta';st.to=p.to||''}}catch(e){}
 let prefDoc=null,touched=false;
 const savePrefs=()=>{
   touched=true;const p={co:st.co,svc:st.svc,to:st.to};
   try{localStorage.setItem(PREF,JSON.stringify(p))}catch(e){}
   if(prefDoc)prefDoc.set(p).catch(()=>{});
 };
+if(/ajp3recvi2n7ahbc/.test(st.to))st.to='';
 const toNow=()=>parseTo(st.to||autoTo(st.co,st.svc,st.cat));
 
 // ---------- mail ----------
@@ -513,12 +541,21 @@ async function sendGraph(){
       attachments:[{'@odata.type':'#microsoft.graph.fileAttachment',name:fileName(),contentType:'application/pdf',contentBytes:await b64raw(st.pdf)}]},saveToSentItems:true};
     const r=await fetch('https://graph.microsoft.com/v1.0/me/sendMail',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(msg)});
     if(r.status!==202){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error('Envoi refusé ('+r.status+')'+(m?' : '+m:''))}
-    showDone(`Envoyé à ${t.name||t.addr}. Le mail est dans tes éléments envoyés.`);
-    st.parts.forEach(p=>p.url&&URL.revokeObjectURL(p.url));st.parts=[];st.pdf=null;st.cat='';st.data={};
-    $('#more').hidden=true;
+    showDone(`Déjà envoyé à ${t.name||t.addr}.`);
+    $('#okWhat').textContent=[catOk()?catLbl():'Justificatif',st.co].filter(Boolean).join(' · ');
+    $('#okTo').textContent=`À : ${t.name||t.addr}`;$('#okAddr').textContent=t.name?t.addr:'';
+    const d=$('#okDlg');if(d.showModal)d.showModal();else d.setAttribute('open','');
   }catch(e){toast(e.message||'Envoi impossible')}
-  st.sending=false;render();if(!$('#done').hidden&&!st.parts.length){$('#drop').hidden=false}
+  st.sending=false;render();
 }
+function resetNote(){
+  st.parts.forEach(p=>p.url&&URL.revokeObjectURL(p.url));
+  st.parts=[];st.pdf=null;st.cat='';st.data={};
+  $('#done').hidden=true;render();renderFields();scrollTo(0,0);
+}
+const closeOk=()=>{const d=$('#okDlg');if(d.close)d.close();else d.removeAttribute('open')};
+$('#okBack').addEventListener('click',closeOk);
+$('#okNew').addEventListener('click',()=>{closeOk();resetNote();toast('Nouvelle note prête')});
 const mailtoUrl=()=>`mailto:${encodeURIComponent(toNow().addr)}?subject=${encodeURIComponent(subject())}&body=${encodeURIComponent(body())}`;
 function showDone(txt,html){const d=$('#done');d.textContent=txt;if(html)d.insertAdjacentHTML('beforeend',html);d.hidden=false}
 function mobileFallback(){
@@ -537,7 +574,7 @@ function canShareFile(){
   }catch(e){return false}
 }
 $('#bPdf').addEventListener('click',async()=>{if(st.pdf&&await saveFile(fileName(),st.pdf))toast('PDF téléchargé')});
-$('#bNew').addEventListener('click',()=>{st.parts.forEach(p=>p.url&&URL.revokeObjectURL(p.url));st.parts=[];st.pdf=null;st.cat='';st.data={};$('#done').hidden=true;render();$('#fileLib').focus()});
+$('#bNew').addEventListener('click',()=>{resetNote();$('#fileLib').focus()});
 $('#toLine').addEventListener('click',openSet);
 $('#bCopy').addEventListener('click',async()=>{
   const a=toNow().addr;let ok=false;
@@ -589,7 +626,7 @@ msInit();
     const doc=db.doc('data/users/'+id+'/prefs');
     const snap=await doc.get();
     prefDoc=doc;
-    if(snap.exists&&!touched){const p=snap.data()||{};st.co=p.co||'';st.svc=p.svc==='rh'?'rh':'compta';st.to=p.to||'';try{localStorage.setItem(PREF,JSON.stringify({co:st.co,svc:st.svc,to:st.to}))}catch(e){}render()}
+    if(snap.exists&&!touched){const p=snap.data()||{};st.co=fixCo(p.co);st.svc=p.svc==='rh'?'rh':'compta';st.to=p.to||'';try{localStorage.setItem(PREF,JSON.stringify({co:st.co,svc:st.svc,to:st.to}))}catch(e){}render()}
     else if(touched||st.co)doc.set({co:st.co,svc:st.svc,to:st.to}).catch(()=>{});
   }catch(e){}
 })();
