@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scan&amp;Go</title>
-<meta name="claude:search" content="Scan&amp;Go est un outil minimaliste d'envoi de justificatifs STMS, sans historique. On photographie un document ou on choisit jusqu'à trois fichiers assemblés en un seul PDF, puis un bouton prépare un brouillon de mail avec le PDF en pièce jointe. La société et le service (comptabilité ou RH) se choisissent en haut de l'écran et fixent l'adresse du destinataire ; une roue crantée permet de la modifier. Page blanche aux couleurs STMS, marine et bleu.">
+<meta name="claude:search" content="Scan&amp;Go est un outil minimaliste d'envoi de justificatifs STMS, sans historique. On photographie un document ou on choisit jusqu'à trois fichiers assemblés en un seul PDF, puis un bouton prépare un brouillon de mail avec le PDF en pièce jointe. La société et le service (comptabilité ou RH) se choisissent en haut de l'écran et fixent l'adresse du destinataire ; un menu propose le type de justificatif selon le service ; une roue crantée permet de modifier l'adresse. Page blanche aux couleurs STMS, marine et bleu.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@700&display=swap" rel="stylesheet">
@@ -62,7 +62,17 @@ div.drop strong{font:700 22px var(--ft)}
 .part button{position:absolute;top:6px;right:6px;min-height:32px;width:32px;padding:0;border-radius:99px;font-size:18px}
 .add{aspect-ratio:3/4;border:2px dashed var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:32px;color:var(--muted);cursor:pointer}
 .who{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
-.who select{font-weight:600}
+.who select,#sCat{font-weight:600}
+.fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fields .w{grid-column:1/-1}
+@media(max-width:380px){.fields{grid-template-columns:minmax(0,1fr)}}
+label.f{display:block;font-size:13px;color:var(--muted);font-weight:600}
+label.f input,label.f select,label.f textarea{margin-top:4px}
+textarea{font:16px/1.4 var(--fc);color:var(--title);background:var(--card);border:1px solid var(--border);border-radius:8px;padding:9px 12px;width:100%;resize:vertical;min-height:44px}
+input[type=date]{min-height:44px;-webkit-appearance:none;appearance:none}
+.hint{grid-column:1/-1;margin:0;padding:8px 12px;border-radius:8px;background:var(--tint);color:var(--title);font-size:14px}
+.hint.warn{background:light-dark(#fbede4,#3b2a22);color:light-dark(#b44f18,#f08a4b);font-weight:600}
+#sCat.empty{color:var(--muted);font-weight:500}
 .seg{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--card)}
 .seg button{flex:1;border:0;border-radius:0;background:var(--card);color:var(--title);padding:0 10px}
 .seg button+button{border-left:1px solid var(--border)}
@@ -89,6 +99,8 @@ div.drop strong{font:700 22px var(--ft)}
       <button type="button" data-svc="rh" aria-pressed="false">RH</button>
     </div>
   </div>
+  <select id="sCat" aria-label="Type de justificatif"></select>
+  <div class="fields" id="fields" hidden></div>
   <div class="drop" id="drop">
     <svg viewBox="0 0 72 72" fill="none" aria-hidden="true"><rect x="16" y="6" width="40" height="58" rx="4" fill="var(--card)" stroke="currentColor" stroke-width="3"/><path d="M16 58l5 6 5-6 5 6 5-6 5 6 5-6 5 6 5-6" stroke="currentColor" stroke-width="3" fill="var(--card)"/><path d="M24 18h24M24 26h16M24 36h24M24 44h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="54" cy="12" r="5" fill="#0081be"/></svg>
     <input type="file" id="fileLib" class="vh" accept="application/pdf,.pdf,image/*" multiple><label for="fileLib" class="btn pri">Scanner un document</label>
@@ -144,17 +156,40 @@ const slug=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').repl
 let toastT;const toast=t=>{const e=$('#toast');(($('#dlg').open&&$('#dlg'))||document.body).appendChild(e);e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,2800)};
 
 // ---------- adresses ----------
-function autoTo(co,svc){
+// Frais (notes de frais) → Shine pour STMS Bordeaux ; autres pièces comptables → compta@stms.fr
+const FRAIS=['Fournitures','Repas agence','Repas client','Autre frais'];
+function autoTo(co,svc,cat){
   if(svc==='rh')return '"Service RH" <rh@stms.fr>';
-  if(co==='STMS Bordeaux')return '"Shine STMS BORDEAUX" <compta-stmsbdx+ajp3recvi2n7ahbc@receipts.shine.co>';
+  if(co==='STMS Bordeaux'&&FRAIS.includes(cat))return '"Shine STMS BORDEAUX" <compta-stmsbdx+ajp3recvi2n7ahbc@receipts.shine.co>';
   return '"Comptabilité" <compta@stms.fr>';
 }
+const CATS={
+  rh:['Arrêt de travail',"Justificatif d'absence",'Abonnement transport','Mutuelle','Document administratif','Autre'],
+  compta:['Fournitures','Repas agence','Repas client','Autre frais','Facture fournisseur','Autre']
+};
+// Zones propres à chaque type de justificatif (reprises de l'appli initiale)
+const COM=ph=>({k:'commentaire',l:'Commentaire',t:'area',w:1,ph:ph||'Facultatif'});
+const SCHEMA={
+  'Arrêt de travail':{hint:"Joins l'avis d'arrêt maladie.",f:[{k:'date',l:"Début de l'arrêt",t:'date',req:1},COM("Ex. avis d'arrêt maladie")]},
+  "Justificatif d'absence":{f:[{k:'date',l:"Début de l'absence",t:'date',req:1},{k:'dateFin',l:"Fin de l'absence",t:'date',req:1},COM('Ex. convocation, rendez-vous médical')]},
+  'Abonnement transport':{f:[{k:'abo',l:"Type d'abonnement",t:'select',o:['Annuel','Mensuel'],req:1},COM('Ex. attestation TBM, abonnement SNCF')]},
+  'Mutuelle':{hint:"Envoie une photo ou un PDF de l'attestation de mutuelle.",f:[COM('Ex. attestation de mutuelle')]},
+  'Document administratif':{f:[{k:'docType',l:'Type de document',t:'select',o:["Changement d'adresse",'Changement de nom','RIB','Autre'],req:1},{k:'date',l:'À prendre en compte à partir du',t:'date',req:1},COM('Ex. nouvelle adresse, nouveau RIB…')]},
+  'Fournitures':{f:[{k:'etablissement',l:'Établissement',t:'text'},{k:'usage',l:'Pour qui ?',t:'select',o:['Usage interne','Cadeau client','Cadeau salarié'],req:1,rr:1},COM()],warn:d=>/Cadeau/.test(d.usage||'')?'Cadeau client ou salarié : pense à prévenir la compta, ce cas est traité à part.':''},
+  'Repas agence':{f:[{k:'evenement',l:'Événement',t:'text',w:1,req:1,ph:'Ex. repas de Noël, pot de départ, séminaire'},COM()]},
+  'Repas client':{f:[{k:'client',l:'Nom du client',t:'text',req:1},{k:'moment',l:'Midi ou soir',t:'select',o:['Midi','Soir'],req:1,rr:1},{k:'invites',l:'Collaborateurs internes présents',t:'text',w:1,req:1,showIf:d=>d.moment==='Midi'},{k:'projet',l:'Projet / mission',t:'text',w:1},COM()]},
+  'Autre frais':{f:[{k:'etablissement',l:'Établissement',t:'text',w:1},COM("Explique de quoi il s'agit")]},
+  'Facture fournisseur':{f:[{k:'fournisseur',l:'Fournisseur',t:'text',w:1},COM()]},
+  'Autre':{f:[COM("Explique de quoi il s'agit")]}
+};
+const schemaOf=c=>SCHEMA[c]||SCHEMA['Autre'];
+const shown=(f,d)=>!f.showIf||f.showIf(d);
 const parseTo=s=>{const m=/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(s||'');return m?{name:m[1].trim(),addr:m[2].trim()}:{name:'',addr:String(s||'').trim()}};
 const validAddr=a=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(a||'');
 
 // ---------- état : seuls les réglages sont gardés ----------
 const PREF='scango-prefs-v1';
-const st={co:'',svc:'compta',to:'',parts:[],pdf:null,building:false};
+const st={co:'',svc:'compta',to:'',cat:'',data:{},parts:[],pdf:null,building:false};
 try{const p=JSON.parse(localStorage.getItem(PREF)||'null');if(p){st.co=p.co||'';st.svc=p.svc==='rh'?'rh':'compta';st.to=p.to||''}}catch(e){}
 let prefDoc=null,touched=false;
 const savePrefs=()=>{
@@ -162,12 +197,29 @@ const savePrefs=()=>{
   try{localStorage.setItem(PREF,JSON.stringify(p))}catch(e){}
   if(prefDoc)prefDoc.set(p).catch(()=>{});
 };
-const toNow=()=>parseTo(st.to||autoTo(st.co,st.svc));
+const toNow=()=>parseTo(st.to||autoTo(st.co,st.svc,st.cat));
 
 // ---------- mail ----------
-const subject=()=>`Justificatif ${st.svc==='rh'?'RH':'comptable'}${st.co?' – '+st.co:''} – ${frDate(today())}`;
-const body=()=>`Bonjour,\n\nVeuillez trouver ci-joint un justificatif concernant la société ${st.co||'STMS'}.\n\nMerci.`;
-const fileName=()=>[today(),'justificatif',slug(st.co)].filter(Boolean).join('_')+'.pdf';
+const catOk=()=>st.cat&&st.cat!=='Autre';
+const lc=x=>x.charAt(0).toLowerCase()+x.slice(1);
+const catLbl=()=>st.cat==='Autre frais'?'Note de frais':st.cat;
+const subject=()=>`${catOk()?catLbl():'Justificatif '+(st.svc==='rh'?'RH':'comptable')}${st.co?' – '+st.co:''} – ${frDate(today())}`;
+function details(){
+  if(!st.cat)return [];
+  const out=[];
+  for(const f of schemaOf(st.cat).f){
+    if(!shown(f,st.data))continue;
+    const v=String((st.data[f.k]==null?'':st.data[f.k])).trim();if(!v)continue;
+    out.push(f.k==='commentaire'?['Commentaire',v]:[f.l,f.t==='date'?frDate(v):v]);
+  }
+  return out;
+}
+const body=()=>{
+  const d=details();
+  return `Bonjour,\n\nVeuillez trouver ci-joint un justificatif${catOk()?' ('+lc(catLbl())+')':''} concernant la société ${st.co||'STMS'}.`+
+    (d.length?'\n\n'+d.map(([l,v])=>l+' : '+v).join('\n'):'')+'\n\nMerci.';
+};
+const fileName=()=>[today(),slug(catOk()?catLbl():'justificatif'),slug(st.co)].filter(Boolean).join('_')+'.pdf';
 
 // ---------- rendu ----------
 function render(){
@@ -183,11 +235,34 @@ function render(){
   $('#bOpen').hidden=!msOn();$('#bOpen').disabled=!st.pdf||st.building||st.sending;
   $('#toLine').innerHTML=`<span class="tn">À : ${esc(t.name||t.addr)}</span>${t.name?`<span class="ta">${esc(t.addr)}</span>`:''}`;
   $('#sCo').value=st.co;
+  const list=CATS[st.svc];if(st.cat&&!list.includes(st.cat))st.cat='';
+  const sc=$('#sCat');const html='<option value="">Type de justificatif…</option>'+list.map(c=>`<option ${c===st.cat?'selected':''}>${esc(c)}</option>`).join('');
+  if(sc.dataset.svc!==st.svc){sc.innerHTML=html;sc.dataset.svc=st.svc}
+  sc.value=st.cat;sc.classList.toggle('empty',!st.cat);
+  if($('#fields').dataset.cat!==st.cat)renderFields();
   document.querySelectorAll('#svc button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.svc===st.svc)));
   $('#more').hidden=!has;
 }
+function ctl(f){
+  if(!shown(f,st.data))return '';
+  const v=(st.data[f.k]==null?'':st.data[f.k]),star=f.req?' *':'',w=f.w||f.t==='area'?' w':'',a=`data-k="${f.k}"${f.rr?' data-rr="1"':''} id="f_${f.k}"`;
+  if(f.t==='select')return `<label class="f${w}">${esc(f.l)}${star}<select ${a}>${f.o.map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
+  if(f.t==='area')return `<label class="f w">${esc(f.l)}<textarea ${a} rows="2" placeholder="${esc(f.ph||'')}">${esc(v)}</textarea></label>`;
+  return `<label class="f${w}">${esc(f.l)}${star}<input ${a} type="${f.t}" placeholder="${esc(f.ph||'')}" value="${esc(v)}"></label>`;
+}
+function renderFields(){
+  const box=$('#fields');box.dataset.cat=st.cat;
+  if(!st.cat){box.hidden=true;box.innerHTML='';return}
+  const sc=schemaOf(st.cat);
+  for(const f of sc.f){if(f.t==='select'&&!f.o.includes(st.data[f.k]))st.data[f.k]=f.o[0];if(f.t==='date'&&!st.data[f.k])st.data[f.k]=today()}
+  const warn=sc.warn?sc.warn(st.data):'';
+  box.innerHTML=(sc.hint?`<p class="hint">${esc(sc.hint)}</p>`:'')+(warn?`<p class="hint warn">${esc(warn)}</p>`:'')+sc.f.map(ctl).join('');
+  box.hidden=false;
+}
+$('#fields').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;st.data[k]=e.target.value;if(e.target.dataset.rr){renderFields();const n=$('#f_'+k);if(n)n.focus()}});
+$('#fields').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;st.data[k]=e.target.value;if(e.target.dataset.rr){renderFields();const n=$('#f_'+k);if(n)n.focus()}});
 function renderSet(){
-  const a=st.to||autoTo(st.co,st.svc);if($('#sTo').value!==a)$('#sTo').value=a;
+  const a=st.to||autoTo(st.co,st.svc,st.cat);if($('#sTo').value!==a)$('#sTo').value=a;
   $('#bToAuto').hidden=!st.to;
 }
 const openSet=()=>{renderSet();const d=$('#dlg');if(d.showModal)d.showModal();else d.setAttribute('open','')};
@@ -253,6 +328,12 @@ async function saveFile(filename,blob){
 const ready=()=>{
   if(!st.pdf)return false;
   if(!st.co){toast('Choisis la société');$('#sCo').focus();return false}
+  if(!st.cat){toast('Choisis le type de justificatif');$('#sCat').focus();return false}
+  for(const f of schemaOf(st.cat).f){
+    if(!f.req||!shown(f,st.data))continue;
+    if(!String((st.data[f.k]==null?'':st.data[f.k])).trim()){toast('À remplir : '+f.l);const n=$('#f_'+f.k);if(n)n.focus();return false}
+  }
+  if(st.data.dateFin&&st.data.date&&st.cat==="Justificatif d'absence"&&st.data.dateFin<st.data.date){toast('La fin est avant le début');return false}
   if(!validAddr(toNow().addr)){openSet();return false}
   return true;
 };
@@ -284,7 +365,7 @@ const redirectUri=()=>location.origin+location.pathname.replace(/index\.html$/,'
 const b64raw=async blob=>{const u=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 // dépôt temporaire du document pendant la connexion Microsoft (effacé aussitôt après)
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('scango',1);r.onupgradeneeded=()=>r.result.createObjectStore('tmp');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-async function stashPut(){try{const d=await idb();await new Promise((res,rej)=>{const tx=d.transaction('tmp','readwrite');tx.objectStore('tmp').put(st.parts.map(p=>({kind:p.kind,blob:p.blob,orig:p.orig||null})),'pending');tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){}}
+async function stashPut(){try{const d=await idb();await new Promise((res,rej)=>{const tx=d.transaction('tmp','readwrite');tx.objectStore('tmp').put({cat:st.cat,data:st.data,parts:st.parts.map(p=>({kind:p.kind,blob:p.blob,orig:p.orig||null}))},'pending');tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){}}
 async function stashTake(){try{const d=await idb();return await new Promise(res=>{const tx=d.transaction('tmp','readwrite'),os=tx.objectStore('tmp'),g=os.get('pending');g.onsuccess=()=>{os.delete('pending');res(g.result||null)};g.onerror=()=>res(null)})}catch(e){return null}}
 async function msInit(){
   if(!msOn())return;
@@ -295,8 +376,10 @@ async function msInit(){
     account=(r&&r.account)||pca.getActiveAccount()||pca.getAllAccounts()[0]||null;
     if(account)pca.setActiveAccount(account);
     const pend=await stashTake();
-    if(pend&&pend.length){
-      st.parts=pend.map(p=>Object.assign({},p,{url:p.kind==='img'?URL.createObjectURL(p.blob):null}));
+    const pp=pend&&(Array.isArray(pend)?pend:pend.parts);
+    if(pend&&pend.cat){st.cat=pend.cat;st.data=pend.data||{}}
+    if(pp&&pp.length){
+      st.parts=pp.map(p=>Object.assign({},p,{url:p.kind==='img'?URL.createObjectURL(p.blob):null}));
       await build();
       if(account)showDone('Connecté. Appuie sur « Envoyer ».');
     }
@@ -341,7 +424,7 @@ async function sendGraph(){
     const r=await fetch('https://graph.microsoft.com/v1.0/me/sendMail',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(msg)});
     if(r.status!==202){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error('Envoi refusé ('+r.status+')'+(m?' : '+m:''))}
     showDone(`Envoyé à ${t.name||t.addr}. Le mail est dans tes éléments envoyés.`);
-    st.parts.forEach(p=>p.url&&URL.revokeObjectURL(p.url));st.parts=[];st.pdf=null;
+    st.parts.forEach(p=>p.url&&URL.revokeObjectURL(p.url));st.parts=[];st.pdf=null;st.cat='';st.data={};
     $('#more').hidden=true;
   }catch(e){toast(e.message||'Envoi impossible')}
   st.sending=false;render();if(!$('#done').hidden&&!st.parts.length){$('#drop').hidden=false}
@@ -364,7 +447,7 @@ function canShareFile(){
   }catch(e){return false}
 }
 $('#bPdf').addEventListener('click',async()=>{if(st.pdf&&await saveFile(fileName(),st.pdf))toast('PDF téléchargé')});
-$('#bNew').addEventListener('click',()=>{st.parts.forEach(p=>p.url&&URL.revokeObjectURL(p.url));st.parts=[];st.pdf=null;$('#done').hidden=true;render();$('#fileLib').focus()});
+$('#bNew').addEventListener('click',()=>{st.parts.forEach(p=>p.url&&URL.revokeObjectURL(p.url));st.parts=[];st.pdf=null;st.cat='';st.data={};$('#done').hidden=true;render();$('#fileLib').focus()});
 $('#toLine').addEventListener('click',openSet);
 $('#bCopy').addEventListener('click',async()=>{
   const a=toNow().addr;let ok=false;
@@ -378,9 +461,10 @@ $('#bCopy').addEventListener('click',async()=>{
 
 // ---------- paramètres ----------
 $('#bSet').addEventListener('click',openSet);
+$('#sCat').addEventListener('change',e=>{st.cat=e.target.value;render()});
 $('#sCo').addEventListener('change',e=>{st.co=e.target.value;savePrefs();renderSet();render()});
-document.querySelectorAll('#svc button').forEach(b=>b.addEventListener('click',()=>{st.svc=b.dataset.svc;st.to='';savePrefs();render()}));
-$('#sTo').addEventListener('input',e=>{const v=e.target.value.trim();st.to=v===autoTo(st.co,st.svc)?'':v;savePrefs();$('#bToAuto').hidden=!st.to;render()});
+document.querySelectorAll('#svc button').forEach(b=>b.addEventListener('click',()=>{if(st.svc!==b.dataset.svc)st.cat='';st.svc=b.dataset.svc;st.to='';savePrefs();render()}));
+$('#sTo').addEventListener('input',e=>{const v=e.target.value.trim();st.to=v===autoTo(st.co,st.svc,st.cat)?'':v;savePrefs();$('#bToAuto').hidden=!st.to;render()});
 $('#bToAuto').addEventListener('click',()=>{st.to='';savePrefs();renderSet();render()});
 $('#setForm').addEventListener('submit',e=>{if(!validAddr(toNow().addr)){e.preventDefault();toast('Adresse invalide')}});
 
