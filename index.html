@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scan&amp;Go</title>
-<meta name="claude:search" content="Scan&amp;Go est un outil minimaliste d'envoi de justificatifs STMS, sans historique. On photographie un document ou on choisit jusqu'à trois fichiers assemblés en un seul PDF, recadrés en tirant les quatre coins comme un scanner, puis un bouton prépare un brouillon de mail avec le PDF en pièce jointe. La société et le service (comptabilité ou RH) se choisissent en haut de l'écran et fixent l'adresse du destinataire ; un menu propose le type de justificatif selon le service ; une roue crantée permet de modifier l'adresse. Page blanche aux couleurs STMS, marine et bleu.">
+<meta name="claude:search" content="Scan&amp;Go est un outil minimaliste d'envoi de justificatifs STMS, sans historique. On photographie un document ou on choisit autant de photos ou de fichiers que nécessaire, assemblés en un seul PDF, recadrés en tirant les quatre coins comme un scanner, puis un bouton prépare un brouillon de mail avec le PDF en pièce jointe. La société et le service (comptabilité ou RH) se choisissent en haut de l'écran et fixent l'adresse du destinataire ; un menu propose le type de justificatif selon le service ; une roue crantée permet de modifier l'adresse. Page blanche aux couleurs STMS, marine et bleu.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@700&display=swap" rel="stylesheet">
@@ -279,7 +279,7 @@ function render(){
   const has=st.parts.length>0;
   $('#drop').hidden=has;
   $('#parts').hidden=!has;
-  $('#parts').innerHTML=st.parts.map((p,i)=>`<div class="part">${p.url?`<img src="${esc(p.url)}" alt="Page ${i+1}">`:'<div class="th">PDF</div>'}<button type="button" data-rm="${i}" aria-label="Retirer la page ${i+1}">×</button></div>`).join('')+(st.parts.length<3?'<label for="fileLib" class="add" aria-label="Ajouter une page">+</label>':'');
+  $('#parts').innerHTML=st.parts.map((p,i)=>`<div class="part">${p.url?`<img src="${esc(p.url)}" alt="Page ${i+1}">`:'<div class="th">PDF</div>'}<button type="button" data-rm="${i}" aria-label="Retirer la page ${i+1}">×</button></div>`).join('')+'<label for="fileLib" class="add" aria-label="Ajouter une page">+</label>';
   $('#sendBox').hidden=!has;
   const t=toNow();
   $('#bMail').disabled=!st.pdf||st.building;
@@ -404,8 +404,6 @@ async function build(){
 }
 async function addFiles(files){
   let ok=files.filter(f=>isPdf(f)||(f.type||'').startsWith('image/'));
-  const room=3-st.parts.length;
-  if(ok.length>room){toast('3 fichiers maximum');ok=ok.slice(0,room)}
   if(!ok.length)return;
   for(const f of ok){
     if(isPdf(f))st.parts.push({kind:'pdf',blob:f});
@@ -524,7 +522,7 @@ async function getToken(){
 }
 async function fitPdf(){
   const LIM=2.9e6;if(st.pdf.size<=LIM)return true;
-  for(const [m,q] of [[1600,.75],[1300,.65]]){
+  for(const [m,q] of [[1600,.75],[1300,.65],[1100,.55],[900,.5]]){
     for(const p of st.parts)if(p.kind==='img'&&p.orig){try{p.blob=await processImage(p.orig,p.quad,p.rot,m,q)}catch(e){}}
     await build();if(st.pdf&&st.pdf.size<=LIM)return true;
   }
@@ -535,7 +533,7 @@ async function sendGraph(){
   const tok=await getToken();if(!tok)return;
   st.sending=true;render();
   try{
-    if(!await fitPdf())throw new Error('PDF trop lourd (3 Mo maximum) : retire une page.');
+    if(!await fitPdf())throw new Error('PDF trop lourd pour « Envoyer » (3 Mo) : utilise « Messagerie » ou retire des pages.');
     const t=toNow();
     const msg={message:{subject:subject(),body:{contentType:'Text',content:body()},
       toRecipients:[{emailAddress:{address:t.addr,name:t.name||t.addr}}],
