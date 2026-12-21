@@ -68,7 +68,11 @@ div.drop strong{font:700 22px var(--ft)}
 .seg button+button{border-left:1px solid var(--border)}
 .seg button[aria-pressed=true]{background:var(--act-bg);color:var(--act-t)}
 .go{min-height:56px;font-size:17px;width:100%}
-.to{background:none;border:0;padding:0;min-height:32px;font-weight:500;font-size:14px;color:var(--muted);width:100%;justify-content:center;text-align:center;overflow-wrap:anywhere}
+.acts{display:flex;gap:10px}.acts .go{flex:1 1 0;padding:0 10px}
+.torow{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:6px}
+.to{background:none;border:0;padding:2px 0;min-height:40px;font-weight:500;color:var(--muted);text-align:left;flex:0 1 auto;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px}
+.to .tn{font-size:14px;color:var(--title);font-weight:600}.to .ta{font-size:12.5px;overflow-wrap:anywhere;line-height:1.3}
+.cp{flex:none;width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--accent-t);border-radius:99px}.cp:hover{background:var(--hover)}.cp svg{width:20px;height:20px}
 .to:hover{background:none;color:var(--title)}
 .row{display:flex;justify-content:center;gap:16px;flex-wrap:wrap}
 .nojs{margin:0;font-size:14px;text-align:center;color:var(--muted)}
@@ -93,8 +97,8 @@ div.drop strong{font:700 22px var(--ft)}
   <div class="parts" id="parts" hidden></div>
 
   <div id="sendBox" hidden>
-    <button type="button" class="pri go" id="bMail">Ouvrir la messagerie</button>
-    <button type="button" class="to" id="toLine"></button>
+    <div class="acts"><button type="button" class="pri go" id="bMail">Ouvrir la messagerie</button><button type="button" class="go" id="bOpen" hidden>Messagerie</button></div>
+    <div class="torow"><button type="button" class="to" id="toLine"></button><button type="button" class="cp" id="bCopy" aria-label="Copier l'adresse" title="Copier l'adresse"><svg id="icCopy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg id="icOk" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
   </div>
   <p class="ok" id="done" hidden>Brouillon téléchargé : ouvre-le et envoie.</p>
   <div class="row" id="more" hidden>
@@ -176,7 +180,8 @@ function render(){
   $('#bMail').disabled=!st.pdf||st.building;
   $('#bMail').innerHTML=st.building||st.sending?'<span class="spin"></span>':(msOn()?'Envoyer':'Ouvrir la messagerie');
   $('#bMail').disabled=!st.pdf||st.building||st.sending;
-  $('#toLine').textContent=`À : ${t.name?t.name+' · ':''}${t.addr}`;
+  $('#bOpen').hidden=!msOn();$('#bOpen').disabled=!st.pdf||st.building||st.sending;
+  $('#toLine').innerHTML=`<span class="tn">À : ${esc(t.name||t.addr)}</span>${t.name?`<span class="ta">${esc(t.addr)}</span>`:''}`;
   $('#sCo').value=st.co;
   document.querySelectorAll('#svc button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.svc===st.svc)));
   $('#more').hidden=!has;
@@ -245,12 +250,16 @@ async function saveFile(filename,blob){
   if(downloads){try{await downloads.save({filename,data:blob});return true}catch(e){toast('Téléchargement annulé');return false}}
   try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}catch(e){toast('Téléchargement impossible ici');return false}
 }
-$('#bMail').addEventListener('click',async()=>{
-  if(!st.pdf)return;
-  if(!st.co){toast('Choisis la société');$('#sCo').focus();return}
-  if(!validAddr(toNow().addr)){openSet();return}
+const ready=()=>{
+  if(!st.pdf)return false;
+  if(!st.co){toast('Choisis la société');$('#sCo').focus();return false}
+  if(!validAddr(toNow().addr)){openSet();return false}
+  return true;
+};
+$('#bMail').addEventListener('click',()=>{if(!ready())return;if(msOn())sendGraph();else openMail()});
+$('#bOpen').addEventListener('click',()=>{if(ready())openMail()});
+function openMail(){
   const t=toNow();
-  if(msOn()){sendGraph();return}
   // Téléphone : feuille de partage du système, PDF joint, sans téléchargement
   if(isMobile()){
     if(canShareFile()){
@@ -258,7 +267,7 @@ $('#bMail').addEventListener('click',async()=>{
       if(f){
         const p=navigator.share({files:[f],title:subject(),text:body()});
         try{if(navigator.clipboard)navigator.clipboard.writeText(t.addr).catch(()=>{})}catch(e){}
-        showDone(`Adresse copiée : colle-la dans « À » (${t.addr}).`);
+        showDone('Adresse copiée : colle-la dans « À ».');
         p.catch(e=>{if(e&&e.name==='AbortError')return;mobileFallback()});
         return;
       }
@@ -266,7 +275,7 @@ $('#bMail').addEventListener('click',async()=>{
     mobileFallback();return;
   }
   sendEml();
-});
+}
 
 // ---------- envoi direct via Microsoft 365 (Graph) ----------
 let pca=null,account=null;
@@ -357,6 +366,15 @@ function canShareFile(){
 $('#bPdf').addEventListener('click',async()=>{if(st.pdf&&await saveFile(fileName(),st.pdf))toast('PDF téléchargé')});
 $('#bNew').addEventListener('click',()=>{st.parts.forEach(p=>p.url&&URL.revokeObjectURL(p.url));st.parts=[];st.pdf=null;$('#done').hidden=true;render();$('#fileLib').focus()});
 $('#toLine').addEventListener('click',openSet);
+$('#bCopy').addEventListener('click',async()=>{
+  const a=toNow().addr;let ok=false;
+  try{await navigator.clipboard.writeText(a);ok=true}catch(e){
+    try{const t=document.createElement('textarea');t.value=a;t.setAttribute('readonly','');t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();t.setSelectionRange(0,a.length);ok=document.execCommand('copy');t.remove()}catch(_){}
+  }
+  if(!ok){toast('Copie impossible : '+a);return}
+  toast('Adresse copiée');$('#icCopy').setAttribute('hidden','');$('#icOk').removeAttribute('hidden');
+  setTimeout(()=>{$('#icOk').setAttribute('hidden','');$('#icCopy').removeAttribute('hidden')},1800);
+});
 
 // ---------- paramètres ----------
 $('#bSet').addEventListener('click',openSet);
