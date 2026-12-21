@@ -72,6 +72,7 @@ div.drop strong{font:700 22px var(--ft)}
 .to:hover{background:none;color:var(--title)}
 .row{display:flex;justify-content:center;gap:16px;flex-wrap:wrap}
 .nojs{margin:0;font-size:14px;text-align:center;color:var(--muted)}
+.ok .link{display:inline-flex;min-height:40px;text-decoration:underline}
 .ok{margin:0;padding:12px 14px;border-radius:8px;background:var(--fav-bg);color:var(--title);font-size:15px;text-align:center}
 .spin{width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--title);border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
@@ -243,27 +244,35 @@ $('#bMail').addEventListener('click',async()=>{
   if(!validAddr(toNow().addr)){openSet();return}
   const t=toNow();
   // Téléphone : feuille de partage du système, PDF joint, sans téléchargement
-  if(canShareFile()){
-    let f=null;try{f=new File([st.pdf],fileName(),{type:'application/pdf'})}catch(e){}
-    if(f){
-      try{if(navigator.clipboard)navigator.clipboard.writeText(t.addr).catch(()=>{})}catch(e){}
-      navigator.share({files:[f],title:subject(),text:body()}).then(()=>{
-        $('#done').textContent='Mail préparé. Si le destinataire est vide, colle l’adresse : elle est copiée.';$('#done').hidden=false;
-      }).catch(e=>{if(e&&e.name==='AbortError')return;sendEml()});
-      $('#done').textContent=`Adresse copiée : colle-la dans « À » (${t.addr}).`;$('#done').hidden=false;
-      return;
+  if(isMobile()){
+    if(canShareFile()){
+      let f=null;try{f=new File([st.pdf],fileName(),{type:'application/pdf'})}catch(e){}
+      if(f){
+        const p=navigator.share({files:[f],title:subject(),text:body()});
+        try{if(navigator.clipboard)navigator.clipboard.writeText(t.addr).catch(()=>{})}catch(e){}
+        showDone(`Adresse copiée : colle-la dans « À » (${t.addr}).`);
+        p.catch(e=>{if(e&&e.name==='AbortError')return;mobileFallback()});
+        return;
+      }
     }
+    mobileFallback();return;
   }
   sendEml();
 });
+const mailtoUrl=()=>`mailto:${encodeURIComponent(toNow().addr)}?subject=${encodeURIComponent(subject())}&body=${encodeURIComponent(body())}`;
+function showDone(txt,html){const d=$('#done');d.textContent=txt;if(html)d.insertAdjacentHTML('beforeend',html);d.hidden=false}
+function mobileFallback(){
+  showDone("Ce navigateur ne joint pas le PDF tout seul (Safari le fait). ",'<br><button type="button" class="link" id="fbPdf">1. Télécharger le PDF</button> <a class="link" id="fbMail" href="'+esc(mailtoUrl())+'">2. Ouvrir le mail</a>');
+  $('#fbPdf').addEventListener('click',async()=>{if(st.pdf&&await saveFile(fileName(),st.pdf))toast('PDF enregistré : joins-le au mail')});
+}
 async function sendEml(){
   const eml=new Blob([await makeEml()],{type:'message/rfc822'});
-  if(await saveFile(fileName().replace(/\.pdf$/,'.eml'),eml)){$('#done').textContent='Brouillon téléchargé : ouvre-le et envoie.';$('#done').hidden=false}
+  if(await saveFile(fileName().replace(/\.pdf$/,'.eml'),eml))showDone('Brouillon téléchargé : ouvre-le et envoie.');
 }
+const isMobile=()=>{try{return matchMedia('(pointer:coarse)').matches||/iPhone|iPad|Android/i.test(navigator.userAgent)}catch(e){return false}};
 function canShareFile(){
   try{
     if(!navigator.share||!navigator.canShare)return false;
-    if(!matchMedia('(pointer:coarse)').matches)return false;
     return navigator.canShare({files:[new File(['x'],'t.pdf',{type:'application/pdf'})]});
   }catch(e){return false}
 }
