@@ -196,7 +196,7 @@ let toastT;const toast=t=>{const e=$('#toast');(($('#dlg').open&&$('#dlg'))||doc
 
 // ---------- adresses ----------
 // Frais (notes de frais) → Shine pour STMS Bordeaux ; autres pièces comptables → compta@stms.fr
-const FRAIS=['Fournitures','Repas agence','Repas client','Autre frais'];
+const FRAIS=['Fournitures','Repas agence','Repas client','Transport','Autre frais'];
 // Adresses Shine de réception des justificatifs, par société (STMS Paris et Toulouse → entité STMS)
 const SHINE={
   'STMS Bordeaux':'"Shine STMS BORDEAUX" <compta-stmsbdx+AJP3rEcVi2n7aHbC@receipts.shine.co>',
@@ -216,7 +216,7 @@ function autoTo(co,svc,cat){
 }
 const CATS={
   rh:['Arrêt de travail',"Justificatif d'absence",'Abonnement transport','Mutuelle','Document administratif','Autre'],
-  compta:['Fournitures','Repas agence','Repas client','Autre frais','Facture fournisseur','Autre']
+  compta:['Fournitures','Repas agence','Repas client','Transport','Autre frais','Facture fournisseur','Autre']
 };
 // Zones propres à chaque type de justificatif (reprises de l'appli initiale)
 const COM=ph=>({k:'commentaire',l:'Commentaire',t:'area',w:1,ph:ph||'Facultatif'});
@@ -229,6 +229,7 @@ const SCHEMA={
   'Fournitures':{f:[{k:'etablissement',l:'Établissement',t:'text'},{k:'usage',l:'Pour qui ?',t:'select',o:['Usage interne','Cadeau client','Cadeau salarié'],req:1,rr:1},COM()],warn:d=>/Cadeau/.test(d.usage||'')?'Cadeau client ou salarié : pense à prévenir la compta, ce cas est traité à part.':''},
   'Repas agence':{f:[{k:'evenement',l:'Événement',t:'text',w:1,req:1,ph:'Ex. repas de Noël, pot de départ, séminaire'},COM()]},
   'Repas client':{f:[{k:'client',l:'Nom du client',t:'text',req:1},{k:'moment',l:'Midi ou soir',t:'select',o:['Midi','Soir'],req:1,rr:1},{k:'invites',l:'Collaborateurs internes présents',t:'text',w:1,req:1,showIf:d=>d.moment==='Midi'},{k:'projet',l:'Projet / mission',t:'text',w:1},COM()]},
+  'Transport':{f:[{k:'moyen',l:'Moyen de transport',t:'select',o:['Train','Avion','Taxi / VTC','Transport en commun','Location de véhicule','Carburant','Péage','Parking','Autre'],req:1},{k:'trajet',l:'Trajet',t:'text',ph:'Ex. Bordeaux → Paris'},{k:'projet',l:'Projet / mission',t:'text',w:1},COM()]},
   'Autre frais':{f:[{k:'etablissement',l:'Établissement',t:'text',w:1},COM("Explique de quoi il s'agit")]},
   'Facture fournisseur':{f:[{k:'fournisseur',l:'Fournisseur',t:'text',w:1},COM()]},
   'Autre':{f:[COM("Explique de quoi il s'agit")]}
