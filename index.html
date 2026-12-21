@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scan&amp;Go</title>
-<meta name="claude:search" content="Scan&amp;Go est un outil minimaliste d'envoi de justificatifs STMS, sans historique. On photographie un document ou on choisit autant de photos ou de fichiers que nécessaire, assemblés en un seul PDF, recadrés en tirant les quatre coins comme un scanner, puis un bouton prépare un brouillon de mail avec le PDF en pièce jointe. La société et le service (comptabilité ou RH) se choisissent en haut de l'écran et fixent l'adresse du destinataire ; un menu propose le type de justificatif selon le service ; une roue crantée permet de modifier l'adresse. Page blanche aux couleurs STMS, marine et bleu.">
+<meta name="claude:search" content="Scan&amp;Go est un outil minimaliste d'envoi de justificatifs STMS, sans historique. On photographie un document ou on choisit autant de photos ou de fichiers que nécessaire, assemblés en un seul PDF, recadrés en tirant les quatre coins comme un scanner, puis un bouton prépare un brouillon de mail avec le PDF en pièce jointe. La société (STMS ou InOvi), la ville ou l'établissement et le service (comptabilité ou RH) se choisissent en haut de l'écran et fixent l'adresse du destinataire ; un menu propose le type de justificatif selon le service ; une roue crantée permet de modifier l'adresse. Page blanche aux couleurs STMS, marine et bleu.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@700&display=swap" rel="stylesheet">
@@ -61,7 +61,9 @@ div.drop strong{font:700 22px var(--ft)}
 .part img,.part .th{width:100%;aspect-ratio:3/4;object-fit:cover;display:flex;align-items:center;justify-content:center;background:var(--tint);color:var(--title);font:700 18px var(--ft)}
 .part button{position:absolute;top:6px;right:6px;min-height:32px;width:32px;padding:0;border-radius:99px;font-size:18px}
 .add{aspect-ratio:3/4;border:2px dashed var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:32px;color:var(--muted);cursor:pointer}
-.who{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.who{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.who .seg{grid-column:1/-1}
+.who select.empty{color:var(--muted);font-weight:500}
 .who select,#sCat{font-weight:600}
 .fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .fields .w{grid-column:1/-1}
@@ -93,7 +95,8 @@ input[type=date]{min-height:44px;-webkit-appearance:none;appearance:none}
 </style>
 <main>
   <div class="who">
-    <select id="sCo" aria-label="Société"><option value="">Société…</option><option>STMS Bordeaux</option><option>STMS Paris</option><option>STMS Toulouse</option><option>STMS Lyon</option><option>STMS Solutions</option><option>STMS Genève</option><option>InOvi Toulouse</option><option>InOvi Paris</option></select>
+    <select id="sSoc" aria-label="Société"><option value="">Société…</option><option>STMS</option><option>InOvi</option></select>
+    <select id="sCo" aria-label="Ville / Établissement"></select>
     <div class="seg" role="group" aria-label="Service" id="svc">
       <button type="button" data-svc="compta" aria-pressed="true">Compta</button>
       <button type="button" data-svc="rh" aria-pressed="false">RH</button>
@@ -196,7 +199,7 @@ let toastT;const toast=t=>{const e=$('#toast');(($('#dlg').open&&$('#dlg'))||doc
 
 // ---------- adresses ----------
 // Frais (notes de frais) → Shine pour STMS Bordeaux ; autres pièces comptables → compta@stms.fr
-const FRAIS=['Fournitures','Repas agence','Repas client','Transport','Autre frais'];
+const FRAIS=['Fournitures','Repas agence','Repas client','Transport','Facture fournisseur','Autre frais'];
 // Adresses Shine de réception des justificatifs, par société (STMS Paris et Toulouse → entité STMS)
 const SHINE={
   'STMS Bordeaux':'"Shine STMS BORDEAUX" <compta-stmsbdx+AJP3rEcVi2n7aHbC@receipts.shine.co>',
@@ -209,14 +212,18 @@ const SHINE={
 };
 const COS=['STMS Bordeaux','STMS Paris','STMS Toulouse','STMS Lyon','STMS Solutions','STMS Genève','InOvi Toulouse','InOvi Paris'];
 const fixCo=c=>COS.includes(c)?c:'';
+const GROUPS={STMS:['Bordeaux','Paris','Toulouse','Lyon','Genève','Solutions'],InOvi:['Toulouse','Paris']};
+const socOf=c=>(c||'').split(' ')[0]||'';
 function autoTo(co,svc,cat){
   if(svc==='rh')return '"Service RH" <rh@stms.fr>';
   if(FRAIS.includes(cat)&&SHINE[co])return SHINE[co];
   return '"Comptabilité" <compta@stms.fr>';
 }
+// Regroupement affiché dans la liste Compta
+const CAT_GROUPS={compta:[['Achats avec justificatif',['Fournitures','Repas agence','Repas client','Transport','Facture fournisseur','Autre frais']],['Autres documents comptables',['Autre document']]]};
 const CATS={
   rh:['Arrêt de travail',"Justificatif d'absence",'Abonnement transport','Mutuelle','Document administratif','Autre'],
-  compta:['Fournitures','Repas agence','Repas client','Transport','Autre frais','Facture fournisseur','Autre']
+  compta:['Fournitures','Repas agence','Repas client','Transport','Facture fournisseur','Autre frais','Autre document']
 };
 // Zones propres à chaque type de justificatif (reprises de l'appli initiale)
 const COM=ph=>({k:'commentaire',l:'Commentaire',t:'area',w:1,ph:ph||'Facultatif'});
@@ -226,12 +233,13 @@ const SCHEMA={
   'Abonnement transport':{f:[{k:'abo',l:"Type d'abonnement",t:'select',o:['Annuel','Mensuel'],req:1},COM('Ex. attestation TBM, abonnement SNCF')]},
   'Mutuelle':{hint:"Envoie une photo ou un PDF de l'attestation de mutuelle.",f:[COM('Ex. attestation de mutuelle')]},
   'Document administratif':{f:[{k:'docType',l:'Type de document',t:'select',o:["Changement d'adresse",'Changement de nom','RIB','Autre'],req:1},{k:'date',l:'À prendre en compte à partir du',t:'date',req:1},COM('Ex. nouvelle adresse, nouveau RIB…')]},
-  'Fournitures':{f:[{k:'etablissement',l:'Établissement',t:'text'},{k:'usage',l:'Pour qui ?',t:'select',o:['Usage interne','Cadeau client','Cadeau salarié'],req:1,rr:1},COM()],warn:d=>/Cadeau/.test(d.usage||'')?'Cadeau client ou salarié : pense à prévenir la compta, ce cas est traité à part.':''},
+  'Fournitures':{f:[{k:'usage',l:'Pour qui ?',t:'select',w:1,o:['Usage interne','Cadeau client','Cadeau salarié'],req:1,rr:1},COM()],warn:d=>/Cadeau/.test(d.usage||'')?'Cadeau client ou salarié : pense à prévenir la compta, ce cas est traité à part.':''},
   'Repas agence':{f:[{k:'evenement',l:'Événement',t:'text',w:1,req:1,ph:'Ex. repas de Noël, pot de départ, séminaire'},COM()]},
   'Repas client':{f:[{k:'client',l:'Nom du client',t:'text',req:1},{k:'moment',l:'Midi ou soir',t:'select',o:['Midi','Soir'],req:1,rr:1},{k:'invites',l:'Collaborateurs internes présents',t:'text',w:1,req:1,showIf:d=>d.moment==='Midi'},{k:'projet',l:'Projet / mission',t:'text',w:1},COM()]},
   'Transport':{f:[{k:'moyen',l:'Moyen de transport',t:'select',o:['Train','Avion','Taxi / VTC','Transport en commun','Location de véhicule','Carburant','Péage','Parking','Autre'],req:1},{k:'trajet',l:'Trajet',t:'text',ph:'Ex. Bordeaux → Paris'},{k:'projet',l:'Projet / mission',t:'text',w:1},COM()]},
-  'Autre frais':{f:[{k:'etablissement',l:'Établissement',t:'text',w:1},COM("Explique de quoi il s'agit")]},
+  'Autre frais':{f:[COM("Explique de quoi il s'agit")]},
   'Facture fournisseur':{f:[{k:'fournisseur',l:'Fournisseur',t:'text',w:1},COM()]},
+  'Autre document':{f:[COM("Explique de quoi il s'agit")]},
   'Autre':{f:[COM("Explique de quoi il s'agit")]}
 };
 const schemaOf=c=>SCHEMA[c]||SCHEMA['Autre'];
@@ -241,19 +249,20 @@ const validAddr=a=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(a||'');
 
 // ---------- état : seuls les réglages sont gardés ----------
 const PREF='scango-prefs-v1';
-const st={co:'',svc:'compta',to:'',cat:'',data:{},parts:[],pdf:null,building:false};
+const st={soc:'',co:'',svc:'compta',to:'',cat:'',data:{},parts:[],pdf:null,building:false};
 try{const p=JSON.parse(localStorage.getItem(PREF)||'null');if(p){st.co=fixCo(p.co);st.svc=p.svc==='rh'?'rh':'compta';st.to=p.to||''}}catch(e){}
 let prefDoc=null,touched=false;
 const savePrefs=()=>{
-  touched=true;const p={co:st.co,svc:st.svc,to:st.to};
+  touched=true;const p={soc:st.soc,co:st.co,svc:st.svc,to:st.to};
   try{localStorage.setItem(PREF,JSON.stringify(p))}catch(e){}
   if(prefDoc)prefDoc.set(p).catch(()=>{});
 };
 if(/ajp3recvi2n7ahbc/.test(st.to))st.to='';
+try{const p=JSON.parse(localStorage.getItem(PREF)||'null');st.soc=p&&GROUPS[p.soc]?p.soc:socOf(st.co)}catch(e){st.soc=socOf(st.co)}
 const toNow=()=>parseTo(st.to||autoTo(st.co,st.svc,st.cat));
 
 // ---------- mail ----------
-const catOk=()=>st.cat&&st.cat!=='Autre';
+const catOk=()=>st.cat&&st.cat!=='Autre'&&st.cat!=='Autre document';
 const lc=x=>x.charAt(0).toLowerCase()+x.slice(1);
 const catLbl=()=>st.cat==='Autre frais'?'Note de frais':st.cat;
 const subject=()=>`${catOk()?catLbl():'Justificatif '+(st.svc==='rh'?'RH':'comptable')}${st.co?' – '+st.co:''} – ${frDate(today())}`;
@@ -287,9 +296,12 @@ function render(){
   $('#bMail').disabled=!st.pdf||st.building||st.sending;
   $('#bOpen').hidden=!msOn();$('#bOpen').disabled=!st.pdf||st.building||st.sending;
   $('#toLine').innerHTML=`<span class="tn">À : ${esc(t.name||t.addr)}</span>${t.name?`<span class="ta">${esc(t.addr)}</span>`:''}`;
-  $('#sCo').value=st.co;
+  const ss=$('#sSoc'),sv=$('#sCo');ss.value=st.soc;ss.classList.toggle('empty',!st.soc);
+  if(sv.dataset.soc!==st.soc){sv.innerHTML='<option value="">Ville / Établissement…</option>'+(GROUPS[st.soc]||[]).map(v=>`<option value="${esc(st.soc+' '+v)}">${esc(v)}</option>`).join('');sv.dataset.soc=st.soc}
+  sv.value=st.co;sv.disabled=!st.soc;sv.classList.toggle('empty',!st.co);
   const list=CATS[st.svc];if(st.cat&&!list.includes(st.cat))st.cat='';
-  const sc=$('#sCat');const html='<option value="">Type de justificatif…</option>'+list.map(c=>`<option ${c===st.cat?'selected':''}>${esc(c)}</option>`).join('');
+  const opt=c=>`<option ${c===st.cat?'selected':''}>${esc(c)}</option>`;
+  const sc=$('#sCat');const html='<option value="">Type de justificatif…</option>'+(CAT_GROUPS[st.svc]?CAT_GROUPS[st.svc].map(([g,cs])=>`<optgroup label="${esc(g)}">${cs.map(opt).join('')}</optgroup>`).join(''):list.map(opt).join(''));
   if(sc.dataset.svc!==st.svc){sc.innerHTML=html;sc.dataset.svc=st.svc}
   sc.value=st.cat;sc.classList.toggle('empty',!st.cat);
   if($('#fields').dataset.cat!==st.cat)renderFields();
@@ -444,7 +456,8 @@ async function saveFile(filename,blob){
 }
 const ready=()=>{
   if(!st.pdf)return false;
-  if(!st.co){toast('Choisis la société');$('#sCo').focus();return false}
+  if(!st.soc){toast('Choisis la société');$('#sSoc').focus();return false}
+  if(!st.co){toast('Choisis la ville / l’établissement');$('#sCo').focus();return false}
   if(!st.cat){toast('Choisis le type de justificatif');$('#sCat').focus();return false}
   for(const f of schemaOf(st.cat).f){
     if(!f.req||!shown(f,st.data))continue;
@@ -588,6 +601,7 @@ $('#bCopy').addEventListener('click',async()=>{
 // ---------- paramètres ----------
 $('#bSet').addEventListener('click',openSet);
 $('#sCat').addEventListener('change',e=>{st.cat=e.target.value;render()});
+$('#sSoc').addEventListener('change',e=>{st.soc=e.target.value;const g=GROUPS[st.soc]||[];st.co=g.length===1?st.soc+' '+g[0]:'';savePrefs();renderSet();render();if(st.soc&&!st.co)$('#sCo').focus()});
 $('#sCo').addEventListener('change',e=>{st.co=e.target.value;savePrefs();renderSet();render()});
 document.querySelectorAll('#svc button').forEach(b=>b.addEventListener('click',()=>{if(st.svc!==b.dataset.svc)st.cat='';st.svc=b.dataset.svc;st.to='';savePrefs();render()}));
 $('#sTo').addEventListener('input',e=>{const v=e.target.value.trim();st.to=v===autoTo(st.co,st.svc,st.cat)?'':v;savePrefs();$('#bToAuto').hidden=!st.to;render()});
@@ -625,8 +639,8 @@ msInit();
     const doc=db.doc('data/users/'+id+'/prefs');
     const snap=await doc.get();
     prefDoc=doc;
-    if(snap.exists&&!touched){const p=snap.data()||{};st.co=fixCo(p.co);st.svc=p.svc==='rh'?'rh':'compta';st.to=p.to||'';try{localStorage.setItem(PREF,JSON.stringify({co:st.co,svc:st.svc,to:st.to}))}catch(e){}render()}
-    else if(touched||st.co)doc.set({co:st.co,svc:st.svc,to:st.to}).catch(()=>{});
+    if(snap.exists&&!touched){const p=snap.data()||{};st.co=fixCo(p.co);st.soc=GROUPS[p.soc]?p.soc:socOf(st.co);st.svc=p.svc==='rh'?'rh':'compta';st.to=p.to||'';try{localStorage.setItem(PREF,JSON.stringify({soc:st.soc,co:st.co,svc:st.svc,to:st.to}))}catch(e){}render()}
+    else if(touched||st.co)doc.set({soc:st.soc,co:st.co,svc:st.svc,to:st.to}).catch(()=>{});
   }catch(e){}
 })();
 }
