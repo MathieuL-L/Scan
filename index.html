@@ -241,9 +241,32 @@ $('#bMail').addEventListener('click',async()=>{
   if(!st.pdf)return;
   if(!st.co){toast('Choisis la société');$('#sCo').focus();return}
   if(!validAddr(toNow().addr)){openSet();return}
-  const eml=new Blob([await makeEml()],{type:'message/rfc822'});
-  if(await saveFile(fileName().replace(/\.pdf$/,'.eml'),eml))$('#done').hidden=false;
+  const t=toNow();
+  // Téléphone : feuille de partage du système, PDF joint, sans téléchargement
+  if(canShareFile()){
+    let f=null;try{f=new File([st.pdf],fileName(),{type:'application/pdf'})}catch(e){}
+    if(f){
+      try{if(navigator.clipboard)navigator.clipboard.writeText(t.addr).catch(()=>{})}catch(e){}
+      navigator.share({files:[f],title:subject(),text:body()}).then(()=>{
+        $('#done').textContent='Mail préparé. Si le destinataire est vide, colle l’adresse : elle est copiée.';$('#done').hidden=false;
+      }).catch(e=>{if(e&&e.name==='AbortError')return;sendEml()});
+      $('#done').textContent=`Adresse copiée : colle-la dans « À » (${t.addr}).`;$('#done').hidden=false;
+      return;
+    }
+  }
+  sendEml();
 });
+async function sendEml(){
+  const eml=new Blob([await makeEml()],{type:'message/rfc822'});
+  if(await saveFile(fileName().replace(/\.pdf$/,'.eml'),eml)){$('#done').textContent='Brouillon téléchargé : ouvre-le et envoie.';$('#done').hidden=false}
+}
+function canShareFile(){
+  try{
+    if(!navigator.share||!navigator.canShare)return false;
+    if(!matchMedia('(pointer:coarse)').matches)return false;
+    return navigator.canShare({files:[new File(['x'],'t.pdf',{type:'application/pdf'})]});
+  }catch(e){return false}
+}
 $('#bPdf').addEventListener('click',async()=>{if(st.pdf&&await saveFile(fileName(),st.pdf))toast('PDF téléchargé')});
 $('#bNew').addEventListener('click',()=>{st.parts.forEach(p=>p.url&&URL.revokeObjectURL(p.url));st.parts=[];st.pdf=null;$('#done').hidden=true;render();$('#fileLib').focus()});
 $('#toLine').addEventListener('click',openSet);
